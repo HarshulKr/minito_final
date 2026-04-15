@@ -1,70 +1,68 @@
-# Getting Started with Create React App
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
-## Available Scripts
+# Minito: Multi-Store Quick-Commerce Platform
 
-In the project directory, you can run:
+Minito is a high-concurrency quick-commerce fulfillment platform designed for localized logistics and rapid delivery. The architecture supports a multi-tenant model where customers can transact with multiple regional branches (Dark Stores) within a single checkout session, supported by robust inventory delegation and automated delivery assignment logic.
 
-### `npm start`
+## Technical Architecture and Features
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+### Multi-Store Order Orchestration
+The backend implements an intelligent order-splitting algorithm. During the checkout phase, the system evaluates global inventory across localized branches and groups cart items by StoreID.
+* **Decoupled Fulfillment**: Generates distinct Order entities for regional Managers, ensuring data isolation between branches.
+* **Partial Fulfillment Logic**: Items that cannot be fulfilled remain in the user's cart, preventing transaction failure while maintaining cart persistence.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+### Relational Integrity and Security
+Critical systemic paths are hardened against data mutation and network instability through physical database constraints:
+* **ACID Compliance**: All checkout pipelines are wrapped in strict BEGIN, COMMIT, and ROLLBACK blocks to ensure atomicity.
+* **Concurrency Control**: Implements pessimistic locking and guarded updates to manage high-frequency parallel requests.
 
-### `npm test`
+### Role-Based Access Control (RBAC)
+The platform is partitioned into four distinct hierarchical control planes with scoped authorization:
+1. **Administrative Authority**: High-level platform analytics and financial monitoring.
+2. **Branch Management**: Granular inventory control, stock-level alerts, and order status management.
+3. **Customer Interface**: E-commerce shopping experience with integrated digital wallet management.
+4. **Logistics Dashboard**: Asynchronous order-claiming interface for delivery partners with automated availability state management.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+### Inventory Lifecycle Management
+Includes specialized tools for real-time shelf-life tracking and stock health:
+* **Automated Disposal/Restock**: Synchronous stock updates to clear expired inventory.
+* **Dynamic Pricing**: Functionality for rapid Flash Sale deployment and Product Combo grouping.
 
-### `npm run build`
+## Tech Stack
+* **Backend**: Python (Flask) utilizing a modular Blueprint architecture.
+* **Database**: MySQL with complex relational mapping and referential integrity.
+* **Frontend**: React (Vite) and Ant Design for a responsive, state-driven UI.
+* **State Management**: Persistent local storage and React Hook-based state propagation.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Database Schema Overview
+* **customer**: Manages user profiles and financial ledgers.
+* **darkstore**: Physical locations mapped to localized storeinventory.
+* **orders**: Transactional records joined by Store, Customer, and Delivery Partner entities.
+* **deliverypartner**: Logistics profiles regulated by is_available states.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Installation and Deployment
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### 1. Database Initialization
+Install MySQL and execute the schema initialization scripts to establish the relational tables and constraints.
 
-### `npm run eject`
+### 2. Backend Configuration
+Navigate to the /backend directory and execute:
+`python app.py`
+The server initializes on port 5000.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+### 3. Frontend Deployment
+Navigate to the /frontend directory and execute:
+`npm run dev -- --host`
+The React application serves on port 5173 (or 3000) and is exposed to the local network via the --host flag.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## Concurrency Analysis: Integrity Audit (Task 6)
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+Minito implements specific mitigation strategies for common distributed system race conditions:
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+### Inventory Depletion Race (Last-Item Paradox)
+To prevent overselling when two users attempt to purchase the same inventory unit simultaneously, Minito utilizes **Guarded Updates**. If a parallel transaction has already depleted the stock, the database returns a rowcount of zero, triggering an immediate ROLLBACK of the entire customer transaction.
 
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+### Logistics Assignment Collision (Double-Claim)
+To prevent multiple delivery partners from claiming the same order, the system utilizes **Pessimistic Locking**:
+1. **Row Locking**: Using SELECT ... FOR UPDATE locks the specific order row.
+2. **State Verification**: The second transaction is forced to wait until the first is completed, at which point it encounters a non-null DeliveryPartnerID and returns a 409 Conflict error, ensuring one order per rider.
