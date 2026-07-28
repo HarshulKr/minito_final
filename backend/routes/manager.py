@@ -60,6 +60,7 @@ def update_order_status():
         db.commit()
         return jsonify({"message": "Order status updated"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @manager.route("/partners/<int:store_id>", methods=["GET"])
@@ -87,6 +88,7 @@ def add_employee():
         db.commit()
         return jsonify({"message": "employee added"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @manager.route("/employees/<int:employee_id>", methods=["DELETE"])
@@ -98,6 +100,7 @@ def delete_employee(employee_id):
         db.commit()
         return jsonify({"message": "employee removed"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @manager.route("/inventory/restock", methods=["POST"])
@@ -114,6 +117,7 @@ def restock_inventory():
         db.commit()
         return jsonify({"message": "Restocked successfully"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @manager.route("/inventory/full/<int:store_id>", methods=["GET"])
@@ -156,6 +160,7 @@ def create_expiry_combo():
         db.commit()
         return jsonify({"message": "Combo created successfully"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @manager.route("/dispose-restock", methods=["POST"])
@@ -180,6 +185,7 @@ def dispose_restock():
         db.commit()
         return jsonify({"message": "Disposed and restocked successfully"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @manager.route("/flash-sale", methods=["POST"])
@@ -198,4 +204,5 @@ def flash_sale():
         db.commit()
         return jsonify({"message": "Flash sale launched"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500

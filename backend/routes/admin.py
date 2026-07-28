@@ -80,6 +80,7 @@ def add_user(role):
         db.commit()
         return jsonify({"message": "User added"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/users/<role>/<int:uid>", methods=["DELETE"])
@@ -108,6 +109,7 @@ def delete_user(role, uid):
         db.commit()
         return jsonify({"message": "User deleted"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 
@@ -141,6 +143,7 @@ def add_product():
         db.commit()
         return jsonify({"message": "Product mapped and added successfully"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/products/<int:pid>", methods=["PUT"])
@@ -154,6 +157,7 @@ def update_product(pid):
         db.commit()
         return jsonify({"message": "Product updated successfully"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/products/<int:pid>", methods=["DELETE"])
@@ -170,6 +174,7 @@ def delete_product(pid):
         db.commit()
         return jsonify({"message": "Product deleted successfully"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/employees", methods=["GET"])
@@ -194,6 +199,7 @@ def add_employee():
         db.commit()
         return jsonify({"message": "Employee added"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/employees/<int:eid>", methods=["DELETE"])
@@ -205,6 +211,7 @@ def delete_employee(eid):
         db.commit()
         return jsonify({"message": "Employee deleted"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/darkstores", methods=["GET"])
@@ -224,6 +231,7 @@ def add_darkstore():
         db.commit()
         return jsonify({"message": "Store created"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/darkstores/<int:did>", methods=["DELETE"])
@@ -239,6 +247,7 @@ def delete_darkstore(did):
         db.commit()
         return jsonify({"message": "Store deleted"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @admin.route("/audit-log", methods=["GET"])

@@ -86,6 +86,7 @@ def remove_cart():
         return {"message": "Removed"}
 
     except Exception as e:
+        db.rollback()
         print("ERROR:", e)
         return {"error": "Failed"}, 500
 
@@ -194,6 +195,7 @@ def save_custom_basket():
         db.commit()
         return jsonify({"message": "Custom Basket saved successfully"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @customer.route("/custombaskets/<int:cid>")
@@ -233,6 +235,7 @@ def add_wallet_money():
         db.commit()
         return jsonify({"message": "Wallet Recharge Successful!"})
     except Exception as e:
+        db.rollback()
         return jsonify({"error": str(e)}), 500
 
 @customer.route("/cart/check-stock/<int:cid>", methods=["GET"])

@@ -6,6 +6,7 @@ from flask_cors import CORS
 
 load_dotenv()
 
+from db import close_db
 from routes.auth import auth
 from routes.customer import customer
 from routes.order import order
@@ -15,6 +16,7 @@ from routes.delivery import delivery
 
 
 app = Flask(__name__)
+app.teardown_appcontext(close_db)
 
 # Locally (no CORS_ORIGINS set) allow everything, which is what development needs.
 # In production the host sets CORS_ORIGINS to the deployed frontend URL so the API
@@ -44,7 +46,7 @@ def health():
         cursor.execute("SELECT 1")
         cursor.fetchone()
         cursor.close()
-        db.close()
+        # No db.close() here -- teardown_appcontext releases the connection.
         return {"status": "ok", "database": "connected"}
     except Exception as e:
         return {"status": "degraded", "database": str(e)}, 503

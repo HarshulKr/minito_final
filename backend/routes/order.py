@@ -50,6 +50,9 @@ def create_order():
         cursor.execute("SELECT WalletBalance FROM customer WHERE CustomerID = %s", (data["customer_id"],))
         customer = cursor.fetchone()
         if not customer or float(customer["WalletBalance"]) < chargeable_total:
+            # Discards the out-of-stock cart deletions above: the checkout failed, so
+            # the cart must be left exactly as the customer had it.
+            db.rollback()
             return jsonify({"error": "Insufficient Wallet Balance to fulfill capable items."}), 400
             
         if chargeable_total == 0:
@@ -110,8 +113,11 @@ def create_order():
                     WHERE StoreID = %s AND ProductID = %s AND Quantity >= %s
                 """, (item["qty"], s_id, item["product_id"], item["qty"]))
                 
+                # Guarded update: the WHERE clause carries Quantity >= the amount we
+                # are deducting, so a concurrent checkout that already took the last
+                # unit leaves rowcount at 0 and we abort instead of overselling.
                 if cursor.rowcount == 0:
-                    cursor.execute("ROLLBACK")
+                    db.rollback()
                     return jsonify({"error": "Item stock changed during checkout. Please try again."}), 400
                 
 
@@ -142,6 +148,8 @@ def cancel_order():
         order_data = cursor.fetchone()
         
         if not order_data:
+            # Releases the FOR UPDATE row lock taken above.
+            db.rollback()
             return jsonify({"error": "Order cannot be cancelled"}), 400
             
         total = order_data["TotalBillAmount"]

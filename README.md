@@ -1,68 +1,126 @@
+# Minito — Multi-Store Quick-Commerce Platform
 
+Minito is a quick-commerce fulfillment platform built around localized "dark stores."
+A customer's cart can span several stores, and checkout splits it into one order per
+store so each branch manager only ever sees their own fulfillment queue. Wallet
+balances, inventory, and delivery-partner assignment all move within a single
+transaction, so a failed checkout leaves nothing half-applied.
 
-# Minito: Multi-Store Quick-Commerce Platform
+**Live demo:** _(link goes here once deployed)_
 
-Minito is a high-concurrency quick-commerce fulfillment platform designed for localized logistics and rapid delivery. The architecture supports a multi-tenant model where customers can transact with multiple regional branches (Dark Stores) within a single checkout session, supported by robust inventory delegation and automated delivery assignment logic.
+## What it does
 
-## Technical Architecture and Features
+### Multi-store order splitting
 
-### Multi-Store Order Orchestration
-The backend implements an intelligent order-splitting algorithm. During the checkout phase, the system evaluates global inventory across localized branches and groups cart items by StoreID.
-* **Decoupled Fulfillment**: Generates distinct Order entities for regional Managers, ensuring data isolation between branches.
-* **Partial Fulfillment Logic**: Items that cannot be fulfilled remain in the user's cart, preventing transaction failure while maintaining cart persistence.
+At checkout the backend looks up each cart item against per-store inventory, groups
+the fulfillable items by store, and creates a separate order per store. Items that no
+store can fulfill are reported back as `unfulfilled` rather than failing the whole
+checkout. The customer's wallet is debited once for the combined total, and each
+store manager's wallet is credited their share, with a matching row in
+`wallettransfers` for every leg.
 
-### Relational Integrity and Security
-Critical systemic paths are hardened against data mutation and network instability through physical database constraints:
-* **ACID Compliance**: All checkout pipelines are wrapped in strict BEGIN, COMMIT, and ROLLBACK blocks to ensure atomicity.
-* **Concurrency Control**: Implements pessimistic locking and guarded updates to manage high-frequency parallel requests.
+### Concurrency handling
 
-### Role-Based Access Control (RBAC)
-The platform is partitioned into four distinct hierarchical control planes with scoped authorization:
-1. **Administrative Authority**: High-level platform analytics and financial monitoring.
-2. **Branch Management**: Granular inventory control, stock-level alerts, and order status management.
-3. **Customer Interface**: E-commerce shopping experience with integrated digital wallet management.
-4. **Logistics Dashboard**: Asynchronous order-claiming interface for delivery partners with automated availability state management.
+Two race conditions get explicit treatment, both worth reading in
+[`routes/order.py`](backend/routes/order.py) and
+[`routes/delivery.py`](backend/routes/delivery.py):
 
-### Inventory Lifecycle Management
-Includes specialized tools for real-time shelf-life tracking and stock health:
-* **Automated Disposal/Restock**: Synchronous stock updates to clear expired inventory.
-* **Dynamic Pricing**: Functionality for rapid Flash Sale deployment and Product Combo grouping.
+**Overselling the last unit.** Stock is deducted with a guarded update — the
+`WHERE` clause carries `Quantity >= <amount being deducted>`. If a concurrent
+checkout already took the last unit, the update matches zero rows, and the whole
+checkout rolls back instead of driving stock negative.
 
-## Tech Stack
-* **Backend**: Python (Flask) utilizing a modular Blueprint architecture.
-* **Database**: MySQL with complex relational mapping and referential integrity.
-* **Frontend**: React (Vite) and Ant Design for a responsive, state-driven UI.
-* **State Management**: Persistent local storage and React Hook-based state propagation.
+**Two riders claiming one order.** `/delivery/accept-order` takes a `SELECT … FOR
+UPDATE` on the order row before assigning it. The second rider blocks until the
+first commits, then sees a non-null `DeliveryPartnerID` and gets a 409.
 
-## Database Schema Overview
-* **customer**: Manages user profiles and financial ledgers.
-* **darkstore**: Physical locations mapped to localized storeinventory.
-* **orders**: Transactional records joined by Store, Customer, and Delivery Partner entities.
-* **deliverypartner**: Logistics profiles regulated by is_available states.
+Every write path is wrapped in a transaction that either commits or rolls back, and
+the request teardown rolls back anything left uncommitted.
 
-## Installation and Deployment
+### Four user roles
 
-### 1. Database Initialization
-Install MySQL and execute the schema initialization scripts to establish the relational tables and constraints.
+Customer (browse, cart, wallet, order history), Store Manager (inventory, restock,
+expiry disposal, flash sales, order status), Delivery Partner (claim orders, track
+earnings), and Admin (cross-store analytics, user and catalog management). Each role
+gets its own dashboard and its own set of API routes.
 
-### 2. Backend Configuration
-Navigate to the /backend directory and execute:
-`python app.py`
-The server initializes on port 5000.
+### Inventory lifecycle
 
-### 3. Frontend Deployment
-Navigate to the /frontend directory and execute:
-`npm run dev -- --host`
-The React application serves on port 5173 (or 3000) and is exposed to the local network via the --host flag.
+Per-store stock levels with low-stock alerts, restocking, expiry-driven disposal,
+flash-sale pricing, and product combos.
 
-## Concurrency Analysis: Integrity Audit (Task 6)
+## Tech stack
 
-Minito implements specific mitigation strategies for common distributed system race conditions:
+- **Backend:** Python / Flask, organized as one Blueprint per role
+- **Database:** MySQL
+- **Frontend:** React (Create React App) with Ant Design
+- **Deployment:** gunicorn behind the host's proxy; configuration via environment variables
 
-### Inventory Depletion Race (Last-Item Paradox)
-To prevent overselling when two users attempt to purchase the same inventory unit simultaneously, Minito utilizes **Guarded Updates**. If a parallel transaction has already depleted the stock, the database returns a rowcount of zero, triggering an immediate ROLLBACK of the entire customer transaction.
+## Running it locally
 
-### Logistics Assignment Collision (Double-Claim)
-To prevent multiple delivery partners from claiming the same order, the system utilizes **Pessimistic Locking**:
-1. **Row Locking**: Using SELECT ... FOR UPDATE locks the specific order row.
-2. **State Verification**: The second transaction is forced to wait until the first is completed, at which point it encounters a non-null DeliveryPartnerID and returns a 409 Conflict error, ensuring one order per rider.
+**1. Database**
+
+```bash
+mysql -u root -p < Dump20260415.sql
+```
+
+**2. Backend**
+
+```bash
+cd backend
+pip install -r requirements.txt
+cp .env.example .env        # then fill in your MySQL password
+python app.py               # serves on http://localhost:5000
+```
+
+`GET /health` returns the service status and confirms the database connection.
+
+**3. Frontend**
+
+```bash
+cd frontend
+npm install
+npm start                   # serves on http://localhost:3000
+```
+
+The frontend reads `REACT_APP_API_URL` to find the backend. With nothing set it
+defaults to port 5000 on whatever host is serving the page, which is what you want
+for local development.
+
+## Deploying
+
+The backend needs `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and
+`CORS_ORIGINS` set as environment variables (see `backend/.env.example`), and runs
+via the included `Procfile`. The frontend needs `REACT_APP_API_URL` pointing at the
+deployed backend at build time. No credentials are read from source.
+
+## Known limitations
+
+Worth being upfront about, since these are the next things to build rather than
+things that are quietly broken:
+
+- **Authentication is identity-only.** Login looks a user up by email and role; there
+  is no password check and no session token, and routes do not verify the caller's
+  role. This was a database-course project where the schema and transaction handling
+  were the focus. Real authentication and per-route authorization are the top item on
+  the roadmap.
+- **No automated tests.** The critical paths (checkout, cancellation, order claiming)
+  are the ones that most need them.
+- **Delivery partner assignment picks the first available partner** at the store
+  rather than routing by distance or load.
+
+## Database schema
+
+Twenty tables. The ones that carry the core flows:
+
+| Table | Role |
+|---|---|
+| `customer` | Profiles and wallet balances |
+| `darkstore` | Store locations |
+| `storeinventory` | Per-store stock levels |
+| `orders` / `orderitem` | Orders, split by store, and their line items |
+| `storemanager` | Managers and their wallet balances |
+| `deliverypartner` | Riders and `is_available` state |
+| `wallettransfers` | Ledger of customer-to-manager money movement |
+| `products` / `category` | Catalog, including flash-sale pricing |
+| `combos` / `custombaskets` | Product bundles |

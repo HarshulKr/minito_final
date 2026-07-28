@@ -49,14 +49,20 @@ def accept_order():
         cursor.execute("SELECT is_available FROM deliverypartner WHERE partnerid = %s FOR UPDATE", (data["partner_id"],))
         p_res = cursor.fetchone()
         if not p_res or not p_res[0]:
+            db.rollback()
             return jsonify({"error": "Partner is currently unavailable"}), 403
 
         cursor.execute("SELECT DeliveryPartnerID FROM orders WHERE OrderID = %s FOR UPDATE", (data["order_id"],))
         o_res = cursor.fetchone()
         
+        # Both paths must release the FOR UPDATE locks before returning, otherwise the
+        # losing rider in a double-claim race holds the order row until its connection
+        # is torn down and blocks every other rider meanwhile.
         if not o_res:
+            db.rollback()
             return jsonify({"error": "Order not found"}), 404
         if o_res[0] is not None:
+            db.rollback()
             return jsonify({"error": "Order already claimed by another partner!"}), 409
             
         cursor.execute("""
