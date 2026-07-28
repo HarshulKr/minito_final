@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE } from "./api";
 import { useEffect, useState } from "react";
 import { Card, Button, Typography, Row, Col, Alert, message, Spin, Tag, InputNumber, Space } from "antd";
 import { WalletOutlined, PlusOutlined } from "@ant-design/icons";
@@ -18,25 +19,39 @@ function Cart({ user, setPage }) {
   useEffect(() => {
     fetchCart();
     fetchWallet();
+    
+    // Background polling every 5 seconds
+    const interval = setInterval(async () => {
+        try {
+            const res = await axios.get(`${API_BASE}/customer/cart/check-stock/${user.CustomerID}`);
+            if (res.data.removed && res.data.removed.length > 0) {
+                message.warning(`Heads up! ${res.data.removed.join(", ")} just went out of stock and was automatically removed from your cart.`);
+                fetchCart(); // Visually update the cart to match database
+            }
+        } catch(e) {}
+    }, 5000);
+
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchCart = async () => {
     try {
-      const res = await axios.get(`http://localhost:5000/customer/cart/${user.CustomerID}`);
+      const res = await axios.get(`${API_BASE}/customer/cart/${user.CustomerID}`);
       setCart(res.data);
     } catch (err) {}
   };
 
   const fetchWallet = async () => {
     try {
-      const res = await axios.get(`http://localhost:5000/customer/wallet/${user.CustomerID}`);
+      const res = await axios.get(`${API_BASE}/customer/wallet/${user.CustomerID}`);
       setWallet(res.data.WalletBalance);
     } catch(err) {}
   };
 
   const removeItem = async (pid) => {
     try {
-      await axios.post("http://localhost:5000/customer/cart/remove", {
+      await axios.post(`${API_BASE}/customer/cart/remove`, {
         customer_id: user.CustomerID,
         product_id: pid
       });
@@ -49,14 +64,14 @@ function Cart({ user, setPage }) {
   const placeOrder = async () => {
     setLoading(true);
     try {
-      const res = await axios.post("http://localhost:5000/order/create", {
+      const res = await axios.post(`${API_BASE}/order/create`, {
         customer_id: user.CustomerID,
         total: total,
         items: cart.map(c => ({ product_id: c.ProductID, qty: c.Quantity }))
       });
       
       if (res.data.unfulfilled && res.data.unfulfilled.length > 0) {
-          message.warning(`Order placed! However, ${res.data.unfulfilled.length} item(s) were out of stock globally and remained in your cart.`);
+          message.warning(`Order placed! However, ${res.data.unfulfilled.length} item(s) went out of stock and were automatically removed from your cart.`);
       } else {
           message.success("Order Placed Successfully!");
       }
@@ -65,6 +80,9 @@ function Cart({ user, setPage }) {
       setPage("orders");
     } catch (err) {
       message.error(err.response?.data?.error || "Order failed.");
+      if (err.response?.data?.unfulfilled) {
+          fetchCart();
+      }
     }
     setLoading(false);
   };
@@ -73,7 +91,7 @@ function Cart({ user, setPage }) {
       if (!topUpAmount || topUpAmount <= 0) return message.error("Enter a valid amount.");
       setTopUpLoading(true);
       try {
-          await axios.post("http://localhost:5000/customer/wallet/add", {
+          await axios.post(`${API_BASE}/customer/wallet/add`, {
               customer_id: user.CustomerID,
               amount: topUpAmount
           });

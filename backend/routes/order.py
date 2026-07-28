@@ -43,6 +43,8 @@ def create_order():
                 fulfilled_ids.append(req_item["product_id"])
             else:
                 unfulfilled.append(req_item["product_id"])
+                cursor.execute("DELETE FROM cart WHERE CustomerID = %s AND ProductID = %s", 
+                               (data["customer_id"], req_item["product_id"]))
                 
 
         cursor.execute("SELECT WalletBalance FROM customer WHERE CustomerID = %s", (data["customer_id"],))
@@ -51,7 +53,11 @@ def create_order():
             return jsonify({"error": "Insufficient Wallet Balance to fulfill capable items."}), 400
             
         if chargeable_total == 0:
-            return jsonify({"error": "No items in your cart could be fulfilled locally at this time. Stock may be depleted."}), 400
+            db.commit()
+            return jsonify({
+                "error": "The items in your cart went out of stock and have been removed.",
+                "unfulfilled": unfulfilled
+            }), 400
             
         calculated_split_total = sum(group["subtotal"] for group in store_groups.values())
         if abs(calculated_split_total - chargeable_total) > 0.01:
@@ -132,7 +138,7 @@ def cancel_order():
     cursor = db.cursor(dictionary=True)
     try:
 
-        cursor.execute("SELECT * FROM orders WHERE OrderID=%s AND OrderStatus='Placed'", (data['order_id'],))
+        cursor.execute("SELECT * FROM orders WHERE OrderID=%s AND OrderStatus='Placed' FOR UPDATE", (data['order_id'],))
         order_data = cursor.fetchone()
         
         if not order_data:
@@ -159,6 +165,15 @@ def cancel_order():
             
 
         cursor.execute("UPDATE orders SET OrderStatus='Cancelled' WHERE OrderID=%s", (data['order_id'],))
+        
+        cursor.execute("SELECT ProductID, QuantityOrdered FROM orderitem WHERE OrderID = %s", (data['order_id'],))
+        items = cursor.fetchall()
+        for item in items:
+            cursor.execute("""
+                UPDATE storeinventory
+                SET Quantity = Quantity + %s
+                WHERE StoreID = %s AND ProductID = %s
+            """, (item['QuantityOrdered'], store_id, item['ProductID']))
         
         if order_data.get("DeliveryPartnerID"):
             cursor.execute("UPDATE deliverypartner SET is_available = 1 WHERE partnerid = %s", (order_data["DeliveryPartnerID"],))

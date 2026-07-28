@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { API_BASE } from "./api";
 import { Table, Card, Button, message, Tag, Tabs, Modal, Form, Input, Select, InputNumber, Space } from "antd";
 
 function ManagerInventory({ user, setPage }) {
@@ -33,16 +34,17 @@ function ManagerInventory({ user, setPage }) {
 
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchData = async () => {
     try {
       const [resAlerts, resOrders, resEmps, resFullInv, resPartners] = await Promise.all([
-        axios.get(`http://localhost:5000/manager/inventory/${user.StoreID}`),
-        axios.get(`http://localhost:5000/manager/orders/${user.StoreID}`),
-        axios.get(`http://localhost:5000/manager/employees/${user.StoreID}`),
-        axios.get(`http://localhost:5000/manager/inventory/full/${user.StoreID}`),
-        axios.get(`http://localhost:5000/manager/partners/${user.StoreID}`)
+        axios.get(`${API_BASE}/manager/inventory/${user.StoreID}`),
+        axios.get(`${API_BASE}/manager/orders/${user.StoreID}`),
+        axios.get(`${API_BASE}/manager/employees/${user.StoreID}`),
+        axios.get(`${API_BASE}/manager/inventory/full/${user.StoreID}`),
+        axios.get(`${API_BASE}/manager/partners/${user.StoreID}`)
       ]);
       setAlerts(resAlerts.data);
       setOrders(resOrders.data);
@@ -63,7 +65,7 @@ function ManagerInventory({ user, setPage }) {
 
   const handlePack = async (values) => {
     try {
-      await axios.post("http://localhost:5000/manager/orders/update", {
+      await axios.post(`${API_BASE}/manager/orders/update`, {
         order_id: currentPackOrder.OrderID,
         status: "Packed",
         partner_id: values.partner_id
@@ -78,7 +80,7 @@ function ManagerInventory({ user, setPage }) {
 
   const handleDelivered = async (orderId) => {
       try {
-        await axios.post("http://localhost:5000/manager/orders/update", {
+        await axios.post(`${API_BASE}/manager/orders/update`, {
           order_id: orderId,
           status: "Delivered"
         });
@@ -91,7 +93,7 @@ function ManagerInventory({ user, setPage }) {
 
   const addEmployee = async (values) => {
     try {
-      await axios.post("http://localhost:5000/manager/employees", {
+      await axios.post(`${API_BASE}/manager/employees`, {
         ...values,
         StoreID: user.StoreID
       });
@@ -106,7 +108,7 @@ function ManagerInventory({ user, setPage }) {
 
   const removeEmployee = async (id) => {
     try {
-      await axios.delete(`http://localhost:5000/manager/employees/${id}`);
+      await axios.delete(`${API_BASE}/manager/employees/${id}`);
       message.success("Employee removed");
       fetchData();
     } catch (err) {
@@ -122,7 +124,7 @@ function ManagerInventory({ user, setPage }) {
 
   const handleRestock = async (values) => {
     try {
-      await axios.post("http://localhost:5000/manager/inventory/restock", {
+      await axios.post(`${API_BASE}/manager/inventory/restock`, {
         store_id: user.StoreID,
         product_id: currentRestockProduct.ProductID,
         quantity_added: values.quantity_added
@@ -143,7 +145,7 @@ function ManagerInventory({ user, setPage }) {
 
   const handleDisposeRestock = async (values) => {
     try {
-       await axios.post("http://localhost:5000/manager/dispose-restock", {
+       await axios.post(`${API_BASE}/manager/dispose-restock`, {
           store_id: user.StoreID,
           product_id: currentDisposeProduct.ProductID,
           new_quantity: values.new_quantity,
@@ -157,7 +159,7 @@ function ManagerInventory({ user, setPage }) {
 
   const handleFlashSale = async (record) => {
     try {
-       await axios.post("http://localhost:5000/manager/flash-sale", {
+       await axios.post(`${API_BASE}/manager/flash-sale`, {
           product_id: record.ProductID
        });
        message.success("Flash Sale Launched!");
@@ -174,7 +176,7 @@ function ManagerInventory({ user, setPage }) {
   const handleComboCreate = async (values) => {
     try {
       const pids = [currentComboProduct.ProductID, ...values.bundled_products];
-      await axios.post("http://localhost:5000/manager/create-expiry-combo", {
+      await axios.post(`${API_BASE}/manager/create-expiry-combo`, {
         combo_name: `Special Flash Deal: ${currentComboProduct.ProductName} Bundle`,
         product_ids: pids
       });

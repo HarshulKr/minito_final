@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { API_BASE } from "./api";
 import { Table, Card, Row, Col, Statistic, Button, message, Tabs, Modal, Form, Input, Tag, Select, InputNumber } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 
@@ -34,13 +35,13 @@ function AdminDashboard({ user, setPage }) {
   const fetchData = async () => {
     try {
       const [resAnal, resUsers, resProd, resHealth, resAudit, resEmp, resStores] = await Promise.all([
-        axios.get("http://localhost:5000/admin/analytics"),
-        axios.get("http://localhost:5000/admin/users"),
-        axios.get("http://localhost:5000/admin/products"),
-        axios.get("http://localhost:5000/admin/store-health"),
-        axios.get("http://localhost:5000/admin/audit-log"),
-        axios.get("http://localhost:5000/admin/employees"),
-        axios.get("http://localhost:5000/admin/darkstores")
+        axios.get(`${API_BASE}/admin/analytics`),
+        axios.get(`${API_BASE}/admin/users`),
+        axios.get(`${API_BASE}/admin/products`),
+        axios.get(`${API_BASE}/admin/store-health`),
+        axios.get(`${API_BASE}/admin/audit-log`),
+        axios.get(`${API_BASE}/admin/employees`),
+        axios.get(`${API_BASE}/admin/darkstores`)
       ]);
       setAnalytics(resAnal.data);
       setUsers(resUsers.data);
@@ -58,7 +59,7 @@ function AdminDashboard({ user, setPage }) {
   // ---- PRODUCT LOGIC ----
   const deleteProduct = async (id) => {
     try {
-      await axios.delete(`http://localhost:5000/admin/products/${id}`);
+      await axios.delete(`${API_BASE}/admin/products/${id}`);
       message.success("Product deleted successfully");
       fetchData();
     } catch (err) { message.error("Error deleting product"); }
@@ -67,10 +68,10 @@ function AdminDashboard({ user, setPage }) {
   const handleProductSubmit = async (values) => {
     try {
       if (editingProduct) {
-        await axios.put(`http://localhost:5000/admin/products/${editingProduct.ProductID}`, values);
+        await axios.put(`${API_BASE}/admin/products/${editingProduct.ProductID}`, values);
         message.success("Product updated!");
       } else {
-        await axios.post(`http://localhost:5000/admin/products`, values);
+        await axios.post(`${API_BASE}/admin/products`, values);
         message.success("Product added!");
       }
       setIsProductModalVisible(false);
@@ -81,7 +82,7 @@ function AdminDashboard({ user, setPage }) {
   // ---- USER LOGIC ----
   const deleteUser = async (role, id) => {
     try {
-      await axios.delete(`http://localhost:5000/admin/users/${role}/${id}`);
+      await axios.delete(`${API_BASE}/admin/users/${role}/${id}`);
       message.success("User deleted successfully");
       fetchData();
     } catch (err) { message.error("Error deleting user"); }
@@ -89,7 +90,7 @@ function AdminDashboard({ user, setPage }) {
 
   const handleUserSubmit = async (values) => {
     try {
-      await axios.post(`http://localhost:5000/admin/users/${userRoleContext}`, values);
+      await axios.post(`${API_BASE}/admin/users/${userRoleContext}`, values);
       message.success("User added successfully. Wallets initialized where applicable!");
       setIsUserModalVisible(false);
       fetchData();
@@ -99,7 +100,7 @@ function AdminDashboard({ user, setPage }) {
   // ---- STORE LOGIC ----
   const deleteDarkStore = async (id) => {
     try {
-      await axios.delete(`http://localhost:5000/admin/darkstores/${id}`);
+      await axios.delete(`${API_BASE}/admin/darkstores/${id}`);
       message.success("Store deleted");
       fetchData();
     } catch (err) { message.error("Error deleting store"); }
@@ -107,7 +108,7 @@ function AdminDashboard({ user, setPage }) {
 
   const handleStoreSubmit = async (values) => {
     try {
-      await axios.post(`http://localhost:5000/admin/darkstores`, values);
+      await axios.post(`${API_BASE}/admin/darkstores`, values);
       message.success("Store added");
       setIsStoreModalVisible(false);
       fetchData();
@@ -117,7 +118,7 @@ function AdminDashboard({ user, setPage }) {
   // ---- EMPLOYEE LOGIC ----
   const deleteEmployee = async (id) => {
     try {
-      await axios.delete(`http://localhost:5000/admin/employees/${id}`);
+      await axios.delete(`${API_BASE}/admin/employees/${id}`);
       message.success("Employee deleted");
       fetchData();
     } catch (err) { message.error("Error deleting employee"); }
@@ -125,7 +126,7 @@ function AdminDashboard({ user, setPage }) {
 
   const handleEmployeeSubmit = async (values) => {
     try {
-      await axios.post(`http://localhost:5000/admin/employees`, values);
+      await axios.post(`${API_BASE}/admin/employees`, values);
       message.success("Employee added");
       setIsEmployeeModalVisible(false);
       fetchData();

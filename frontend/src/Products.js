@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE } from "./api";
 import { useEffect, useState } from "react";
 import { Card, Button, Input, Select, Typography, Row, Col, message, Drawer, List, Space, Tag } from "antd";
 import { ShoppingCartOutlined, LogoutOutlined, DeleteOutlined, WalletOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
@@ -26,19 +27,21 @@ function Products({ user, setPage, setUser }) {
 
   useEffect(() => {
     fetchGlobalData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     fetchDynamicData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
 
   const fetchGlobalData = async () => {
     try {
       const [resProd, resCart, resBaskets, resWallet] = await Promise.all([
-        axios.get("http://localhost:5000/customer/products"),
-        axios.get(`http://localhost:5000/customer/cart/${user.CustomerID}`),
-        axios.get(`http://localhost:5000/customer/custombaskets/${user.CustomerID}`),
-        axios.get(`http://localhost:5000/customer/wallet/${user.CustomerID}`)
+        axios.get(`${API_BASE}/customer/products`),
+        axios.get(`${API_BASE}/customer/cart/${user.CustomerID}`),
+        axios.get(`${API_BASE}/customer/custombaskets/${user.CustomerID}`),
+        axios.get(`${API_BASE}/customer/wallet/${user.CustomerID}`)
       ]);
       setProducts(resProd.data);
       setCart(resCart.data);
@@ -51,9 +54,9 @@ function Products({ user, setPage, setUser }) {
     const query = category !== "All" ? `?category_id=${category}` : "";
     try {
       const [resRec, resTrend, resCombos] = await Promise.all([
-        axios.get(`http://localhost:5000/customer/recommendations/${user.CustomerID}${query}`),
-        axios.get(`http://localhost:5000/customer/trending${query}`),
-        axios.get(`http://localhost:5000/customer/combos${query}`)
+        axios.get(`${API_BASE}/customer/recommendations/${user.CustomerID}${query}`),
+        axios.get(`${API_BASE}/customer/trending${query}`),
+        axios.get(`${API_BASE}/customer/combos${query}`)
       ]);
       setRecommendations(resRec.data);
       setTrending(resTrend.data);
@@ -69,17 +72,17 @@ function Products({ user, setPage, setUser }) {
   const updateCart = async (pid, qty) => {
     try {
       if (qty === 0) {
-        await axios.post("http://localhost:5000/customer/cart/remove", { customer_id: user.CustomerID, product_id: pid });
+        await axios.post(`${API_BASE}/customer/cart/remove`, { customer_id: user.CustomerID, product_id: pid });
       } else {
         const currentQty = getCartQuantity(pid);
         if (currentQty === 0) {
-          await axios.post("http://localhost:5000/customer/cart/add", { customer_id: user.CustomerID, product_id: pid, qty });
+          await axios.post(`${API_BASE}/customer/cart/add`, { customer_id: user.CustomerID, product_id: pid, qty });
         } else {
-          await axios.post("http://localhost:5000/customer/cart/update", { customer_id: user.CustomerID, product_id: pid, qty });
+          await axios.post(`${API_BASE}/customer/cart/update`, { customer_id: user.CustomerID, product_id: pid, qty });
         }
       }
       
-      const resCart = await axios.get(`http://localhost:5000/customer/cart/${user.CustomerID}`);
+      const resCart = await axios.get(`${API_BASE}/customer/cart/${user.CustomerID}`);
       setCart(resCart.data);
     } catch (err) {
       message.error("Error updating cart");
@@ -108,13 +111,13 @@ function Products({ user, setPage, setUser }) {
         for (const item of activeComboItems) {
             const currentQty = getCartQuantity(item.ProductID);
             if (currentQty === 0) {
-                await axios.post("http://localhost:5000/customer/cart/add", { customer_id: user.CustomerID, product_id: item.ProductID, qty: 1 });
+                await axios.post(`${API_BASE}/customer/cart/add`, { customer_id: user.CustomerID, product_id: item.ProductID, qty: 1 });
             } else {
-                await axios.post("http://localhost:5000/customer/cart/update", { customer_id: user.CustomerID, product_id: item.ProductID, qty: currentQty + 1 });
+                await axios.post(`${API_BASE}/customer/cart/update`, { customer_id: user.CustomerID, product_id: item.ProductID, qty: currentQty + 1 });
             }
         }
         message.success("Basket added to cart!");
-        const resCart = await axios.get(`http://localhost:5000/customer/cart/${user.CustomerID}`);
+        const resCart = await axios.get(`${API_BASE}/customer/cart/${user.CustomerID}`);
         setCart(resCart.data);
         setIsDrawerOpen(false);
       } catch(e) { message.error("Failed"); }
@@ -126,14 +129,14 @@ function Products({ user, setPage, setUser }) {
       if (!name) return;
       try {
           const pids = activeComboItems.map(p => p.ProductID);
-          await axios.post("http://localhost:5000/customer/custombaskets/save", {
+          await axios.post(`${API_BASE}/customer/custombaskets/save`, {
               customer_id: user.CustomerID,
               basket_name: name,
               product_ids: pids
           });
           message.success("Basket Saved!");
           setIsDrawerOpen(false);
-          const resBaskets = await axios.get(`http://localhost:5000/customer/custombaskets/${user.CustomerID}`);
+          const resBaskets = await axios.get(`${API_BASE}/customer/custombaskets/${user.CustomerID}`);
           setMyBaskets(resBaskets.data);
       } catch(e) { message.error("Database error"); }
   };

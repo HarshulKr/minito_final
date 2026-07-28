@@ -40,7 +40,7 @@ def update_order_status():
     cursor = db.cursor()
     try:
         if data.get("partner_id"):
-            cursor.execute("SELECT DeliveryPartnerID FROM orders WHERE OrderID = %s", (data["order_id"],))
+            cursor.execute("SELECT DeliveryPartnerID FROM orders WHERE OrderID = %s FOR UPDATE", (data["order_id"],))
             old_p = cursor.fetchone()
             if old_p and old_p[0] and old_p[0] != data["partner_id"]:
                 cursor.execute("UPDATE deliverypartner SET is_available = 1 WHERE partnerid = %s", (old_p[0],))
@@ -52,7 +52,7 @@ def update_order_status():
             cursor.execute("UPDATE orders SET OrderStatus = %s WHERE OrderID = %s", (data["status"], data["order_id"]))
             
         if data["status"] == "Delivered":
-            cursor.execute("SELECT DeliveryPartnerID FROM orders WHERE OrderID = %s", (data["order_id"],))
+            cursor.execute("SELECT DeliveryPartnerID FROM orders WHERE OrderID = %s FOR UPDATE", (data["order_id"],))
             p_res = cursor.fetchone()
             if p_res and p_res[0]:
                 cursor.execute("UPDATE deliverypartner SET is_available = 1 WHERE partnerid = %s", (p_res[0],))
@@ -191,8 +191,10 @@ def flash_sale():
         cursor.execute("""
             UPDATE products 
             SET original_price = Price, Price = ROUND(Price * 0.5, 2), is_flash_sale = 1
-            WHERE ProductID = %s
+            WHERE ProductID = %s AND (is_flash_sale = 0 OR is_flash_sale IS NULL)
         """, (data["product_id"],))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Product is already undergoing a flash sale!"}), 400
         db.commit()
         return jsonify({"message": "Flash sale launched"})
     except Exception as e:

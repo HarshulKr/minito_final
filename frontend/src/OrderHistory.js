@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE } from "./api";
 import { useEffect, useState } from "react";
 import { Card, Steps, Button, Typography, message, Popconfirm, Tag } from "antd";
 import { WalletOutlined } from "@ant-design/icons";
@@ -10,13 +11,13 @@ function OrderHistory({ user, setPage }) {
   const [wallet, setWallet] = useState(user.WalletBalance || 0);
 
   const loadOrders = () => {
-    axios.get(`http://localhost:5000/order/history/${user.CustomerID}`)
+    axios.get(`${API_BASE}/order/history/${user.CustomerID}`)
       .then(res => setOrders(res.data));
   };
 
   const fetchWallet = async () => {
     try {
-      const res = await axios.get(`http://localhost:5000/customer/wallet/${user.CustomerID}`);
+      const res = await axios.get(`${API_BASE}/customer/wallet/${user.CustomerID}`);
       setWallet(res.data.WalletBalance);
     } catch(err) {}
   };
@@ -24,11 +25,12 @@ function OrderHistory({ user, setPage }) {
   useEffect(() => {
     loadOrders();
     fetchWallet();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const cancelOrder = async (orderId) => {
     try {
-      await axios.post("http://localhost:5000/order/cancel", { order_id: orderId });
+      await axios.post(`${API_BASE}/order/cancel`, { order_id: orderId });
       message.success("Order Cancelled. Funds refunded to wallet!");
       loadOrders();
       fetchWallet();

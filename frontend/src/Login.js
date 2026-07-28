@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE } from "./api";
 import { useState } from "react";
 import { Card, Input, Button, Select, message, Typography } from "antd";
 
@@ -10,7 +11,7 @@ function Login({ setUser }) {
 
   const login = async () => {
     try {
-      const res = await axios.post("http://localhost:5000/auth/login", {
+      const res = await axios.post(`${API_BASE}/auth/login`, {
         email,
         role
       });

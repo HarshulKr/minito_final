@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { API_BASE } from "./api";
 import { Card, Button, message, Steps, Typography, Statistic, Row, Col, notification, Table, Tag } from "antd";
 
 const { Title, Text } = Typography;
@@ -13,19 +14,20 @@ function DeliveryApp({ user, setPage }) {
 
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchData = async () => {
     try {
       const [resOrders, resEarning] = await Promise.all([
-        axios.get(`http://localhost:5000/delivery/orders/${user.PartnerID}`),
-        axios.get(`http://localhost:5000/delivery/earnings/${user.PartnerID}`)
+        axios.get(`${API_BASE}/delivery/orders/${user.PartnerID}`),
+        axios.get(`${API_BASE}/delivery/earnings/${user.PartnerID}`)
       ]);
       setOrders(resOrders.data);
       setEarningsInfo(resEarning.data);
 
       if (resOrders.data.length === 0) {
-          const resAvail = await axios.get(`http://localhost:5000/delivery/available-orders/${user.storeid}`);
+          const resAvail = await axios.get(`${API_BASE}/delivery/available-orders/${user.storeid}`);
           setAvailableOrders(resAvail.data);
       } else {
           setAvailableOrders([]);
@@ -38,7 +40,7 @@ function DeliveryApp({ user, setPage }) {
 
   const updateStatus = async (orderId, newStatus) => {
     try {
-      await axios.post("http://localhost:5000/delivery/orders/update", {
+      await axios.post(`${API_BASE}/delivery/orders/update`, {
         order_id: orderId,
         status: newStatus
       });
@@ -52,7 +54,7 @@ function DeliveryApp({ user, setPage }) {
 
   const handleAccept = async (orderId) => {
       try {
-          await axios.post("http://localhost:5000/delivery/accept-order", {
+          await axios.post(`${API_BASE}/delivery/accept-order`, {
               partner_id: user.PartnerID,
               order_id: orderId
           });

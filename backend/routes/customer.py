@@ -234,3 +234,37 @@ def add_wallet_money():
         return jsonify({"message": "Wallet Recharge Successful!"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+@customer.route("/cart/check-stock/<int:cid>", methods=["GET"])
+def check_cart_stock(cid):
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    
+    # Get current cart
+    cursor.execute("""
+        SELECT c.ProductID, c.Quantity, p.ProductName 
+        FROM cart c
+        JOIN products p ON c.ProductID = p.ProductID
+        WHERE c.CustomerID = %s
+    """, (cid,))
+    cart_items = cursor.fetchall()
+    
+    removed_items = []
+    for item in cart_items:
+        # Check if any store has enough stock
+        cursor.execute("""
+            SELECT storeid 
+            FROM storeinventory 
+            WHERE productid = %s AND Quantity >= %s
+            LIMIT 1
+        """, (item['ProductID'], item['Quantity']))
+        
+        if not cursor.fetchone():
+            # Out of stock everywhere!
+            removed_items.append(item['ProductName'])
+            cursor.execute("DELETE FROM cart WHERE CustomerID = %s AND ProductID = %s", (cid, item['ProductID']))
+            
+    if removed_items:
+        db.commit()
+        
+    return jsonify({"removed": removed_items})

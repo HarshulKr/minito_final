@@ -124,7 +124,7 @@ def update_order_status():
         order_id = data["order_id"]
         
         if new_status == "Delivered":
-            cursor.execute("SELECT DeliveryPartnerID, CommissionEarned FROM orders WHERE OrderID = %s", (order_id,))
+            cursor.execute("SELECT DeliveryPartnerID, CommissionEarned FROM orders WHERE OrderID = %s FOR UPDATE", (order_id,))
             o_res = cursor.fetchone()
             if o_res:
                 p_id = o_res[0]
